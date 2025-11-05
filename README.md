@@ -1,2 +1,4 @@
 # GS_Projecte_A06_4
-📄Descripció - Grup de Treball Projecte 
+
+# Documentació de la connexió d’un “Thing” d’AWS amb l’ESP32 
+https://docs.google.com/document/d/15NmZg_Z9Irtr50_SG25EwRCmp71KkT_I8AvXU6kkYq0/edit?tab=t.0 
