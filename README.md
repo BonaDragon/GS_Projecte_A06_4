@@ -9,3 +9,5 @@ https://docs.google.com/document/d/1xWQUwT1c5-xer9PPyX_jONe8XRHa5mj8fhQFLKaBXqM/
 Documentacio configuracio servidor MQTT
 https://docs.google.com/document/d/11JWMXH0Juzt-ktaHX3wpCx3t0_MxJe3sS5QPAm76Wto/edit?usp=sharing
 
+Documentacio per connectar l'Arduino al AWS IoT
+https://docs.google.com/document/d/1dNRH6V7A6HcP2sSNzwjLorCslFcoqJeAP0TrcIdAipw/edit?usp=sharing
