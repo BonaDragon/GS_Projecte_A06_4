@@ -1,7 +1,11 @@
 # GS_Projecte_A06_4
 
-# Documentació de la connexió d’un “Thing” d’AWS amb l’ESP32 
+Documentació de la connexió d’un “Thing” d’AWS amb l’ESP32 
 https://docs.google.com/document/d/15NmZg_Z9Irtr50_SG25EwRCmp71KkT_I8AvXU6kkYq0/edit?tab=t.0
+
+Documentacio creacio servidor BB.DD
 https://docs.google.com/document/d/1xWQUwT1c5-xer9PPyX_jONe8XRHa5mj8fhQFLKaBXqM/edit?usp=sharing
+
+Documentacio configuracio servidor MQTT
 https://docs.google.com/document/d/11JWMXH0Juzt-ktaHX3wpCx3t0_MxJe3sS5QPAm76Wto/edit?usp=sharing
 
