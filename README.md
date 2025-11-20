@@ -11,3 +11,6 @@ https://docs.google.com/document/d/11JWMXH0Juzt-ktaHX3wpCx3t0_MxJe3sS5QPAm76Wto/
 
 Documentacio per connectar l'Arduino al AWS IoT
 https://docs.google.com/document/d/1dNRH6V7A6HcP2sSNzwjLorCslFcoqJeAP0TrcIdAipw/edit?usp=sharing
+
+Documentacio API REST
+https://docs.google.com/document/d/1Z-V5Chh76U7Byz_mmhxfV9rG4cfG-Hj80CCUxL5s0L4/edit?usp=sharing
