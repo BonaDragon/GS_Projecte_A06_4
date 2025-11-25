@@ -1,8 +1,9 @@
 #include <WiFi.h>
+
 const char *ssid = "Galaxy S20 FE 5G9E41";
 const char *password = "sdsr2027";
 
-void SetupWifi(){
+void SetupWifi() {
 
   WiFi.begin(ssid, password);
 
@@ -15,7 +16,4 @@ void SetupWifi(){
   Serial.println("WiFi connected!");
   Serial.print("IP Address: ");
   Serial.println(WiFi.localIP());
-
 }
-
-
