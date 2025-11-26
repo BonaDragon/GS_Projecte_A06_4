@@ -1,24 +1,29 @@
 import json
 import datetime
 import mysql.connector
+import concurrent.futures
 from awscrt import mqtt, auth, io, exceptions
 from awsiot import mqtt_connection_builder
-import concurrent.futures
-import sys
-import os
 
-AWS_ENDPOINT = "adrriaqvr2iib-ats.iot.us-east-1.amazonaws.com" 
-AWS_PORT = 8883
-AWS_CLIENT_ID = "asistencia-server-python"
-
+# Configuració per al Thing RFID
+AWS_ENDPOINT_1 = "adrriaqvr2iib-ats.iot.us-east-1.amazonaws.com"
+AWS_CLIENT_ID_1 = "asistencia-server"
+AWS_ROOT_CA_1 = "./certs/RFID/AmazonRootCA1.pem"
+AWS_CERTIFICATE_1 = "./certs/RFID/certificate.pem.crt"
+AWS_PRIVATE_KEY_1 = "./certs/RFID/private.pem.key"
 AWS_TOPIC_RFID = "esp32/rfid"
-AWS_TOPIC_CONFIRMACION = "esp32/confirmacion"
 
-AWS_ROOT_CA = "./certs/AmazonRootCA1.pem"
-AWS_CERTIFICATE = "./certs/certificate.pem.crt"
-AWS_PRIVATE_KEY = "./certs/private.pem.key"
+# Configuració per al Thing LED
+AWS_ENDPOINT_2 = "a24gue7yv8yyqw-ats.iot.us-east-1.amazonaws.com" 
+AWS_CLIENT_ID_2 = "asistencia-server"
+AWS_ROOT_CA_2 = "./certs/LED/AmazonRootCA1.pem"
+AWS_CERTIFICATE_2 = "./certs/LED/certificate.pem.crt"
+AWS_PRIVATE_KEY_2 = "./certs/LED/private.pem.key"
+AWS_TOPIC_LED = "esp32/sub"
 
-mqtt_connection = None
+# Connexions MQTT
+mqtt_connection_rfid = None
+mqtt_connection_led = None
 
 #Connexio mysql
 def connectar_bd():
@@ -153,10 +158,37 @@ def guardar_registre(uid, tipus_registre):
         print(f" Error en guardar_registre: {e}")
         return False
 
+def connectar_mqtt_led():
+    try:
+        event_loop_group = io.EventLoopGroup(1)
+        host_resolver = io.DefaultHostResolver(event_loop_group)
+        client_bootstrap = io.ClientBootstrap(event_loop_group, host_resolver)
+
+        connection = mqtt_connection_builder.mtls_from_path(
+            endpoint=AWS_ENDPOINT_2,
+            port=8883,
+            cert_filepath=AWS_CERTIFICATE_2,
+            pri_key_filepath=AWS_PRIVATE_KEY_2,
+            client_bootstrap=client_bootstrap,
+            ca_filepath=AWS_ROOT_CA_2,
+            client_id=AWS_CLIENT_ID_2,
+            clean_session=True,
+            keep_alive_secs=30
+        )
+
+        connect_future = connection.connect()
+        connect_future.result()
+        print(f" ✓ Connectat al thing LED: {AWS_ENDPOINT_2}")
+        return connection
+
+    except Exception as e:
+        print(f" ✗ Error connectant al thing LED: {e}")
+        return None
+
 def on_message_received(topic, payload, **kwargs):
     try:
         print(f"\n" + "="*50)
-        print(f" Missatge rebut en topic: {topic}")
+        print(f" Missatge rebut del thing RFID: {topic}")
 
         payload_str = payload.decode('utf-8')
         data = json.loads(payload_str)
@@ -164,157 +196,126 @@ def on_message_received(topic, payload, **kwargs):
         uid_original = data.get('UID', '')
         if not uid_original:
             print(" Camp 'UID' no trobat al missatge")
+            enviar_confirmacio_led("0")
             return
+
         uid_normalizado = normalizar_uid(uid_original)
         tipo_registro = determinar_tipo_registro(uid_normalizado)
         print(f" Processant {tipo_registro.upper()} - UID: {uid_normalizado}")
 
-        # Guardar en la BD
+        # Guardar a la BD
         if guardar_registre(uid_normalizado, tipo_registro):
-            # Publicar confirmación de éxito
-            confirmacion = {
-                "status": "OK",
-                "uid_original": uid_original,
-                "uid_normalizado": uid_normalizado,
-                "tipo_registro": tipo_registro,
-                "timestamp": datetime.datetime.now().isoformat(),
-                "mensaje": f"Registro de {tipo_registro} guardado correctamente"
-            }
-            mqtt_connection.publish(
-                topic=AWS_TOPIC_CONFIRMACION,
-                payload=json.dumps(confirmacion),
-                qos=mqtt.QoS.AT_LEAST_ONCE
-            )
-            print(f" Confirmació OK enviada per {tipo_registro}")
+            enviar_confirmacio_led("1")
+            print(f" ✓ '{{\"led\":\"1\"}}' enviat al compte LED")
         else:
-            # Publicar error
-            error_msg = {
-                "status": "ERROR",
-                "uid_original": uid_original,
-                "uid_normalizado": uid_normalizado,
-                "timestamp": datetime.datetime.now().isoformat(),
-                "mensaje": "Error: Tarjeta no registrada o inactiva en el sistema"
-            }
-            mqtt_connection.publish(
-                topic=AWS_TOPIC_CONFIRMACION,
-                payload=json.dumps(error_msg),
-                qos=mqtt.QoS.AT_LEAST_ONCE
-            )
-            print(f" ERROR enviat - Tarjeta no registrada: {uid_normalizado}")
+            enviar_confirmacio_led("0")
+            print(f" ✗ '{{\"led\":\"0\"}}' enviat al compte LED")
 
         print("="*50)
 
-    except json.JSONDecodeError as e:
-        print(f" Error decodificant JSON: {e}")
-        error_msg = {
-            "status": "ERROR",
-            "timestamp": datetime.datetime.now().isoformat(),
-            "mensaje": "Format JSON invalid al missatge RFID"
-        }
-        mqtt_connection.publish(
-            topic=AWS_TOPIC_CONFIRMACION,
-            payload=json.dumps(error_msg),
+    except Exception as e:
+        print(f" Error processant missatge: {e}")
+        enviar_confirmacio_led("0")
+
+
+def enviar_confirmacio_led(valor):
+    global mqtt_connection_led
+    if not mqtt_connection_led:
+        print(" ✗ No hi ha connexió al thing LED")
+        return
+    try:
+        missatge_led = json.dumps({"led": valor})
+        mqtt_connection_led.publish(
+            topic=AWS_TOPIC_LED,
+            payload=missatge_led,
             qos=mqtt.QoS.AT_LEAST_ONCE
         )
+        print(f" ✓ Confirmació enviada al thing LED: {missatge_led}")
+
     except Exception as e:
-        print(f" Error a on_message_received: {e}")
+        print(f" ✗ Error enviant al compte LED: {e}")
+        try:
+            mqtt_connection_led = connectar_mqtt_led()
+        except:
+            print(" ✗ No es va poder reconnectar al compte LED")
 
 def on_connection_interrupted(connection, error, **kwargs):
-    print(f" Connexió interrumpida: {error}")
+    print(f" Connexió interrompuda: {error}")
 
 def on_connection_resumed(connection, return_code, session_present, **kwargs):
-    print(f"✓ Connexió reanudada. Return code: {return_code} Session present: {session_present}")
+    print(f" ✓ Connexió represa. Codi de retorn: {return_code} Sessió present: {session_present}")
 
 def main():
-    global mqtt_connection
-    print(f"\n")
-    print(" Inicialitzant Servidor AWS IoT d'Asistencia")
+    global mqtt_connection_rfid, mqtt_connection_led
+    print(" Inicialitzant connexions a múltiples comptes AWS")
     print("=" * 60)
-    print(f" Endpoint: {AWS_ENDPOINT}")
-    print(f" Topic RFID: {AWS_TOPIC_RFID}")
-    print(f" Topic Confirmación: {AWS_TOPIC_CONFIRMACION}")
-    print(f" Client ID: {AWS_CLIENT_ID}")
+    print(f" Thing RFID: {AWS_ENDPOINT_1}")
+    print(f" Thing LED:  {AWS_ENDPOINT_2}")
     print("=" * 60)
-
-    for cert_file in [AWS_ROOT_CA, AWS_CERTIFICATE, AWS_PRIVATE_KEY]:
-        if not os.path.exists(cert_file):
-            print(f" Arxiu de certificat no trobat: {cert_file}")
-            sys.exit(1)
-        else:
-            print(f" Certificat trobat: {cert_file}")
 
     try:
         event_loop_group = io.EventLoopGroup(1)
         host_resolver = io.DefaultHostResolver(event_loop_group)
         client_bootstrap = io.ClientBootstrap(event_loop_group, host_resolver)
 
-        mqtt_connection = mqtt_connection_builder.mtls_from_path(
-            endpoint=AWS_ENDPOINT,
-            port=AWS_PORT,
-            cert_filepath=AWS_CERTIFICATE,
-            pri_key_filepath=AWS_PRIVATE_KEY,
+        mqtt_connection_rfid = mqtt_connection_builder.mtls_from_path(
+            endpoint=AWS_ENDPOINT_1,
+            port=8883,
+            cert_filepath=AWS_CERTIFICATE_1,
+            pri_key_filepath=AWS_PRIVATE_KEY_1,
             client_bootstrap=client_bootstrap,
-            ca_filepath=AWS_ROOT_CA,
+            ca_filepath=AWS_ROOT_CA_1,
             on_connection_interrupted=on_connection_interrupted,
             on_connection_resumed=on_connection_resumed,
-            client_id=AWS_CLIENT_ID,
+            client_id=AWS_CLIENT_ID_1,
             clean_session=False,
             keep_alive_secs=30
         )
 
-        print(" Conectant a AWS IoT Core...")
+        print(" Connectant al thing RFID...")
+        connect_future = mqtt_connection_rfid.connect()
+        connect_future.result()
+        print(" ✓ Connectat al thing RFID!")
 
-        # Conectar
-        connect_future = mqtt_connection.connect()
-        connect_future.result()  # Esperar a que se conecte
+        print(" Connectant al thing LED...")
+        mqtt_connection_led = connectar_mqtt_led()
 
-        print(" Conectant a AWS IoT Core correctamente!")
+        # Subscriure's al topic RFID
+        subscribe_future, packet_id = mqtt_connection_rfid.subscribe(
+            topic=AWS_TOPIC_RFID,
+            qos=mqtt.QoS.AT_LEAST_ONCE,
+            callback=on_message_received
+        )
+        subscribe_future.result()
 
-        topics = [
-            AWS_TOPIC_RFID,
-            "esp32/rfid",
-            "asistencia/rfid"
-        ]
-
-        for topic in topics:
-            try:
-                subscribe_future, packet_id = mqtt_connection.subscribe(
-                    topic=topic,
-                    qos=mqtt.QoS.AT_LEAST_ONCE,
-                    callback=on_message_received
-                )
-                subscribe_result = subscribe_future.result()
-            except Exception as e:
-                print(f" ERROR al subscriure a {topic}: {e}")
+        print(f" ✓ Subscrit al thing RFID: {AWS_TOPIC_RFID}")
+        if mqtt_connection_led:
+            print(f" ✓ Publicant al thing LED: {AWS_TOPIC_LED}")
 
         print("\n" + "-" * 50)
-        print(" SISTEMA LLEST - Escoltant missatges RFID...")
-        print(f" TOPIC Arduino : {AWS_TOPIC_RFID}")
-        print(" Format esperat: {'UID':'xx:xx:xx:xx'}")
-        print(" Presiona Ctrl+C per sortir")
+        print(" SISTEMA LLEST - Dues connexions AWS IoT")
+        print(f" Rebent de: {AWS_ENDPOINT_1}")
+        print(f" Enviant a:    {AWS_ENDPOINT_2}")
         print("-" * 50 + "\n")
 
-        # Mantener el script ejecutándose
-        heartbeat_count = 0
+        # Mantenir connexions actives
+        comptador_heartbeat = 0
         while True:
             try:
-                heartbeat_count += 1
-                if heartbeat_count % 10 == 0:
-                    heartbeat = {
-                        "status": "online",
-                        "timestamp": datetime.datetime.now().isoformat(),
-                        "service": "asistencia-server",
-                        "heartbeat_count": heartbeat_count,
-                        "client_id": AWS_CLIENT_ID
-                    }
-                    mqtt_connection.publish(
-                        topic="asistencia/status",
-                        payload=json.dumps(heartbeat),
-                        qos=mqtt.QoS.AT_LEAST_ONCE
-                    )
-                    print(f".") #{heartbeat_count} enviat - Sistema actiu")
+                comptador_heartbeat += 1
 
-                # Esperar 30 segundos
+                # Heartbeat per mantenir connexions actives
+                if comptador_heartbeat % 20 == 0 and mqtt_connection_led:
+                    try:
+                        mqtt_connection_led.publish(
+                            topic="asistencia/heartbeat",
+                            payload=json.dumps({"estat": "actiu"}),
+                            qos=mqtt.QoS.AT_LEAST_ONCE
+                        )
+                    except:
+                        print(" Reconnectant al compte LED...")
+                        mqtt_connection_led = connectar_mqtt_led()
+
                 concurrent.futures.wait(
                     [concurrent.futures.Future()],
                     timeout=30
@@ -323,21 +324,21 @@ def main():
             except KeyboardInterrupt:
                 print("\n Interrupció per l'usuari...")
                 break
-            except Exception as e:
-                print(f" Error al loop principal: {e}")
-                continue
 
-    except exceptions.AwsCrtError as e:
-        print(f" Error de AWS CRT: {e}")
     except Exception as e:
-        print(f" Error general: {e}")
+        print(f" Error: {e}")
     finally:
-        if mqtt_connection:
-            print("\n Desconectant de AWS IoT...")
-            disconnect_future = mqtt_connection.disconnect()
+        # Desconnecta connexions
+        if mqtt_connection_rfid:
+            print(" Desconnectant del compte RFID...")
+            disconnect_future = mqtt_connection_rfid.disconnect()
             disconnect_future.result()
-            print(" Desconectat correctament")
-            print(" Servidor finalizat")
+            print(" ✓ Desconnectat del compte RFID")
+        if mqtt_connection_led:
+            print(" Desconnectant del compte LED...")
+            disconnect_future = mqtt_connection_led.disconnect()
+            disconnect_future.result()
+            print(" ✓ Desconnectat del compte LED")
 
 if __name__ == "__main__":
     main()
