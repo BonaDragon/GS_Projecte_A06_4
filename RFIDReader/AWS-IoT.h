@@ -1,33 +1,32 @@
 #ifndef AWSIOT_H
 #define AWSIOT_H
 
-#include <WiFi.h>               // Librería WiFi para ESP32
-#include <WiFiClientSecure.h>   // Cliente seguro para TLS/SSL
-#include <MQTTClient.h>         // Cliente MQTT
-#include "secrets.h"            // Contiene credenciales y certificados
+#include <WiFi.h>               
+#include <WiFiClientSecure.h>   
+#include <MQTTClient.h>         
+#include "secrets.h"            
 
-WiFiClientSecure net;           // Objeto para conexión segura
-MQTTClient client(256);         // Cliente MQTT con buffer de 256 bytes
+WiFiClientSecure net;           
+MQTTClient client(256);         
 
-// Flags para evitar prints repetitivos
 bool wifiConnected = false;
 bool mqttConnected = false;
 
-// Conectar a AWS IoT Core vía MQTT
+// ---------- Conectar a AWS IoT Core ----------
 void connectAWS() {
   Serial.println(">>> Conectando a AWS IoT...");
 
-  net.setCACert(root_ca);       // Certificado raíz
-  net.setCertificate(client_cert); // Certificado del cliente
-  net.setPrivateKey(private_key);  // Llave privada del cliente
+  net.setCACert(root_ca);       
+  net.setCertificate(client_cert); 
+  net.setPrivateKey(private_key);  
 
-  client.begin(AWS_IOT_ENDPOINT, 8883, net); // Inicializa cliente MQTT
+  client.begin(AWS_IOT_ENDPOINT, 8883, net);
 
   int mqttRetries = 0;
-  while (!client.connect("ESP32_RFID")) { // Intentar conexión MQTT
+  while (!client.connect("ESP32_RFID")) {
     mqttRetries++;
     delay(1000);
-    if (mqttRetries > 20) { // Limitar reintentos
+    if (mqttRetries > 20) { 
       Serial.println("❌ No se pudo conectar a MQTT después de 20 intentos");
       mqttConnected = false;
       return;
@@ -36,19 +35,19 @@ void connectAWS() {
 
   Serial.println("✅ Conectado a AWS IoT Core!");
   mqttConnected = true;
-  client.subscribe(PUBLISH_TOPIC); // Suscribirse al topic
+  client.subscribe(PUBLISH_TOPIC); 
 }
 
-// Configuración inicial: WiFi + AWS IoT
+// ---------- Setup inicial ----------
 void SetupAWS() {
   Serial.println(">>> Conectando a WiFi...");
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
   int wifiRetries = 0;
-  while (WiFi.status() != WL_CONNECTED) { // Espera conexión WiFi
+  while (WiFi.status() != WL_CONNECTED) { 
     wifiRetries++;
     delay(500);
-    if (wifiRetries > 60) { // Limitar tiempo de espera
+    if (wifiRetries > 60) { 
       Serial.println("❌ No se pudo conectar a WiFi en 30 segundos");
       wifiConnected = false;
       return;
@@ -57,15 +56,14 @@ void SetupAWS() {
 
   Serial.println("✅ WiFi conectada!");
   wifiConnected = true;
-  connectAWS();                // Conectar a AWS IoT después de WiFi
+  connectAWS();                
   Serial.println(">>> SetupAWS() completado");
 }
 
-// Verificar y mantener conexión WiFi y MQTT
+// ---------- Mantener conexión ----------
 void CheckAWS() {
-  // Verificar WiFi
   if (WiFi.status() != WL_CONNECTED) {
-    if (wifiConnected) { // Solo print si cambió de estado
+    if (wifiConnected) { 
       Serial.println("⚠️ WiFi desconectada, reconectando...");
       wifiConnected = false;
     }
@@ -77,7 +75,6 @@ void CheckAWS() {
     }
   }
 
-  // Verificar MQTT
   if (!client.connected()) {
     if (mqttConnected) {
       Serial.println("⚠️ MQTT desconectado, reconectando...");
@@ -91,10 +88,10 @@ void CheckAWS() {
     }
   }
 
-  client.loop(); // Mantener loop MQTT activo
+  client.loop(); 
 }
 
-// Publicar UID de tarjeta en AWS IoT Core
+// ---------- Publicar UID ----------
 void PublicaTAG(String tagID) {
   if (client.connected()) {
     client.publish(PUBLISH_TOPIC, tagID.c_str());
