@@ -99,6 +99,7 @@ CREATE TABLE horari (
     id_horari INT PRIMARY KEY AUTO_INCREMENT,
     id_curs INT NOT NULL,
     dia_setmana ENUM('Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres') NOT NULL,
+    aula VARCHAR(20) NOT NULL,
     hora_inici TIME NOT NULL,
     hora_fi TIME NOT NULL,
     UNIQUE KEY unique_horari_grup (id_curs, dia_setmana, hora_inici),
