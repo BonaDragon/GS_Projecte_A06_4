@@ -95,4 +95,12 @@ CREATE TABLE dies_lectius (
     FOREIGN KEY (id_curs) REFERENCES cursos_grups(id_curs) ON DELETE CASCADE
 );
 
-
+CREATE TABLE horari (
+    id_horari INT PRIMARY KEY AUTO_INCREMENT,
+    id_curs INT NOT NULL,
+    dia_setmana ENUM('Dilluns', 'Dimarts', 'Dimecres', 'Dijous', 'Divendres') NOT NULL,
+    hora_inici TIME NOT NULL,
+    hora_fi TIME NOT NULL,
+    UNIQUE KEY unique_horari_grup (id_curs_grup, dia_setmana, hora_inici),
+    FOREIGN KEY (id_curs) REFERENCES cursos_grups(id_curs) ON DELETE CASCADE
+);
