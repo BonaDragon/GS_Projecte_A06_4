@@ -14,3 +14,6 @@ https://docs.google.com/document/d/1dNRH6V7A6HcP2sSNzwjLorCslFcoqJeAP0TrcIdAipw/
 
 Documentacio API REST
 https://docs.google.com/document/d/1Z-V5Chh76U7Byz_mmhxfV9rG4cfG-Hj80CCUxL5s0L4/edit?usp=sharing
+
+Figma
+https://www.figma.com/site/Xt4VfnBauczHXWGZiWCccw/Untitled?node-id=0-1&t=1SOFe7Y3HWGWDsFw-1
