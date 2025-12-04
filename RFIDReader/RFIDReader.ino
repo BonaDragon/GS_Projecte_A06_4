@@ -1,25 +1,33 @@
-#include <SPI.h>            
-#include <MFRC522.h>        
-#include "AWS-IoT.h"        
+#include <SPI.h>
+#include <MFRC522.h>
+#include "AWS-IoT.h"
 #include "secrets.h"
 #include <ArduinoJson.h>
 
-#define SS_PIN 5            
-#define RST_PIN 22          
+#define SS_PIN 5
+#define RST_PIN 22
 
 MFRC522 rfid(SS_PIN, RST_PIN); // Objeto RFID
 
 // ---------- Pines para LEDs ----------
-#define LED_VERDE 32
+#define LED_VERDE 25
 #define LED_ROJO 33
 
 // ---------- Topic del segundo objeto ----------
 const char* SUBSCRIBE_TOPIC_SECOND = "esp32/led"; // Topic para recibir respuesta DB
 
 // ---------- Variables para evitar parpadeo ----------
-String ultimoUID = "";
+String ultimaUID = "";
 unsigned long tiempoUltimaLectura = 0;
-const unsigned long RETARDO_LECTURA = 5000; // 5 segundos
+const unsigned long DEBOUNCE_UID = 2000; // 2 segundos entre la misma tarjeta
+
+// ---------- Variables para LEDs temporizados ----------
+bool ledEncendido = false;
+unsigned long tiempoEncendidoLED = 0;
+const unsigned long DURACION_LED = 5000; // 5 segundos
+
+// ---------- Estado actual de los LEDs ----------
+int estadoLED = -1; // -1 = apagado, 1 = verde, 0 = rojo
 
 // ---------- Handler de mensajes del segundo objeto ----------
 void messageHandlerSecond(String &topic, String &payload) {
@@ -36,38 +44,31 @@ void messageHandlerSecond(String &topic, String &payload) {
 
   // Revisar si contiene la clave "led"
   if (doc.containsKey("led")) {
-    String estado = doc["led"];
+    String valor = doc["led"];
     Serial.print("Estado recibido: ");
-    Serial.println(estado);
-
-    delay(2000); // Pausa antes de encender el LED
+    Serial.println(valor);
 
     // Encender LEDs según estado
-    if (estado == "1") {
+    if (valor == "1") {
       digitalWrite(LED_VERDE, HIGH);
       digitalWrite(LED_ROJO, LOW);
+      estadoLED = 1;
       Serial.println("✅ LED verde encendido (tarjeta válida)");
-    } else if (estado == "0") {
+    } else if (valor == "0") {
       digitalWrite(LED_VERDE, LOW);
       digitalWrite(LED_ROJO, HIGH);
+      estadoLED = 0;
       Serial.println("❌ LED rojo encendido (tarjeta no válida)");
     } else {
       digitalWrite(LED_VERDE, LOW);
       digitalWrite(LED_ROJO, LOW);
+      estadoLED = -1;
       Serial.println("⚠️ Estado desconocido, LEDs apagados");
     }
 
-    // Mantener LEDs encendidos 3 segundos sin bloquear el loop
-    unsigned long tiempoEncendido = millis();
-    const unsigned long DURACION_LED = 3000; // 3 segundos
-    while (millis() - tiempoEncendido < DURACION_LED) {
-      client.loop();  // Mantener MQTT activo
-    }
-
-    // Apagar LEDs
-    digitalWrite(LED_VERDE, LOW);
-    digitalWrite(LED_ROJO, LOW);
-    Serial.println("💡 LEDs apagados automáticamente (3s)");
+    // Guardar el tiempo de encendido
+    ledEncendido = true;
+    tiempoEncendidoLED = millis();
   }
 }
 
@@ -78,7 +79,7 @@ void setup() {
 
   pinMode(LED_VERDE, OUTPUT);
   pinMode(LED_ROJO, OUTPUT);
-  digitalWrite(LED_VERDE, LOW);
+  digitalWrite(LED_VERDE, HIGH); // Mantener encendido para prueba constante
   digitalWrite(LED_ROJO, LOW);
 
   Serial.println(F("\n==================================="));
@@ -86,9 +87,12 @@ void setup() {
   Serial.println(F("   Acerque una tarjeta para leer"));
   Serial.println(F("===================================\n"));
 
+  Serial.println("=== PRUEBA DE LED ===");
+  Serial.println("LED verde (pin 25) ENCENDIDO constantemente para test");
+
   // Conexión WiFi + AWS IoT
   Serial.println(">>> Ejecutando SetupAWS()...");
-  SetupAWS();             
+  SetupAWS();
   Serial.println(">>> SetupAWS() terminado");
 
   // Suscribirse al segundo objeto (respuesta DB)
@@ -103,10 +107,17 @@ void setup() {
 
 void loop() {
   // Mantener conexión WiFi y MQTT
-  CheckAWS();            
-
-  // Mantener loop de cliente MQTT
+  CheckAWS();
   client.loop();
+
+  // Revisar tiempo de LEDs y apagarlos si excede DURACION_LED
+  if (ledEncendido && millis() - tiempoEncendidoLED >= DURACION_LED) {
+    digitalWrite(LED_VERDE, HIGH); // Mantener encendido constante
+    digitalWrite(LED_ROJO, LOW);
+    ledEncendido = false;
+    estadoLED = -1;
+    Serial.println("💡 LEDs temporal apagados gestionados, LED verde constante sigue encendido");
+  }
 
   // Detecta nueva tarjeta
   if (!rfid.PICC_IsNewCardPresent() || !rfid.PICC_ReadCardSerial()) {
@@ -114,25 +125,22 @@ void loop() {
     return;
   }
 
-  Serial.println(">>> Nueva tarjeta detectada, leyendo UID...");
-
   String uidStr = "";
   for (byte i = 0; i < rfid.uid.size; i++) {
     uidStr += String(rfid.uid.uidByte[i], HEX);
     if (i < rfid.uid.size - 1) uidStr += ":";
   }
 
-  // Evitar procesar la misma tarjeta repetidamente
-  if (uidStr == ultimoUID && millis() - tiempoUltimaLectura < RETARDO_LECTURA) {
+  // Evitar parpadeo por detecciones repetidas
+  if (uidStr == ultimaUID && millis() - tiempoUltimaLectura < DEBOUNCE_UID) {
     rfid.PICC_HaltA();
-    delay(50);
     return;
   }
 
-  // Guardar UID y tiempo
-  ultimoUID = uidStr;
+  ultimaUID = uidStr;
   tiempoUltimaLectura = millis();
 
+  Serial.println(">>> Nueva tarjeta detectada, leyendo UID...");
   Serial.println(F("----------- Tarjeta detectada -----------"));
   Serial.print(F("UID: "));
   Serial.println(uidStr);
@@ -145,10 +153,9 @@ void loop() {
   payload += "}";
 
   Serial.println(">>> Publicando TAG en AWS IoT...");
-  PublicaTAG(payload);    
+  PublicaTAG(payload);
   Serial.println(">>> PublicaTAG() terminado");
 
   rfid.PICC_HaltA();
-
   delay(100); // Pequeña pausa
 }

@@ -11,7 +11,6 @@ const char WIFI_PASSWORD[] = "joseph123321";
 const char AWS_IOT_ENDPOINT[] = "adrriaqvr2iib-ats.iot.us-east-1.amazonaws.com";
 const char PUBLISH_TOPIC[]    = "esp32/rfid";
 
-
 // --- Certificados ---
 // Certificado raíz (root CA)
 const char* root_ca = R"EOF(
@@ -92,9 +91,6 @@ gJSN1Dk3ZhxDUi7RFU7XiHFZPvbCbX04jmZqbeFokOuA8hLib351eiQ=
 -----END RSA PRIVATE KEY-----
 )KEY";
 
-// ======================================================================
-//  ======== CERTIFICADOS DEL SEGUNDO OBJETO (LED) =======================
-// ======================================================================
 // --- Certificado raíz del segundo objeto (root CA) ---
 const char* root_ca_2 = R"EOF(
 -----BEGIN CERTIFICATE-----
@@ -175,3 +171,4 @@ Ta3a3+9wgbNjhNwVJCho9NswH+p6eH4wswsvuv/3iOVqRgQThM4t
 )KEY";
 
 #endif
+

@@ -36,9 +36,8 @@ void connectAWS() {
   Serial.println("✅ Conectado a AWS IoT Core!");
   mqttConnected = true;
   client.subscribe(PUBLISH_TOPIC); 
-}
 
-// ---------- Setup inicial ----------
+// ---------- Setup inicial ---------- OOOOO
 void SetupAWS() {
   Serial.println(">>> Conectando a WiFi...");
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
