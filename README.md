@@ -17,3 +17,6 @@ https://docs.google.com/document/d/1Z-V5Chh76U7Byz_mmhxfV9rG4cfG-Hj80CCUxL5s0L4/
 
 Figma
 https://www.figma.com/site/Xt4VfnBauczHXWGZiWCccw/Untitled?node-id=0-1&t=1SOFe7Y3HWGWDsFw-1
+
+Canva_Presentación
+https://www.canva.com/design/DAG6jnqUZ5w/SkdEIqhdVClYW8ioRl6M7A/edit?utm_content=DAG6jnqUZ5w&utm_campaign=designshare&utm_medium=link2&utm_source=sharebutton 
